@@ -7,7 +7,8 @@
  * 安全纪律：
  *   - 所有 key 必须经 isSafeRemoteKey 白名单校验（从 core 复制同款正则，避免 Worker 跨包依赖）
  *   - TTL 有上限；凭证缺失返回 500，不静默降级
- *   - 授权头存在才签发（MVP 用静态 token，V2 换真实账号体系）
+ *   - M1 修复：配置 APP_TOKEN 时必须恒定时间比对（防时序攻击），错误/缺失一律 401；
+ *     APP_TOKEN 未配置则 fail-closed 返回 500（不再"任何 token 都放行"）
  *
  * 验证：本地 node:test 用真实 Web Crypto 计算 SigV4，非 mock。
  * AI 置信度：82%｜依据：AWS SigV4 规范 + 本地测试｜人工已审阅：否（需真实 R2 联调）
@@ -20,6 +21,7 @@ export interface WorkerEnv {
   R2_REGION: string;
   R2_ENDPOINT: string;
   MAX_TTL: string;
+  APP_TOKEN?: string;   // 共享密钥，存 Worker secret；未配置则 fail-closed
 }
 
 export const ALLOWED_PREFIX = 'media/';
@@ -104,6 +106,29 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
+/**
+ * 恒定时间字符串比较（防时序攻击）。
+ * 长度不同也跑满全程，不提前 return；用字符码 XOR 累积差异。
+ */
+function constantTimeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ba = enc.encode(a);
+  const bb = enc.encode(b);
+  const len = Math.max(ba.length, bb.length);
+  let diff = ba.length ^ bb.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (ba[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+/** 解析 Bearer token（大小写不敏感前缀） */
+function bearerToken(header: string | null): string | null {
+  if (!header) return null;
+  const m = /^bearer\s+(.+)$/i.exec(header.trim());
+  return m ? m[1] : null;
+}
+
 export async function handleRequest(request: Request, env: WorkerEnv): Promise<Response> {
   const url = new URL(request.url);
 
@@ -124,8 +149,12 @@ export async function handleRequest(request: Request, env: WorkerEnv): Promise<R
 
   if (url.pathname !== '/sign') return json({ error: 'not found' }, 404);
 
-  // MVP：静态 token 校验；生产需换真实 Auth（见方案 V2）
-  if (!request.headers.get('Authorization')) return json({ error: 'unauthorized' }, 401);
+  // M1：鉴权 fail-closed。APP_TOKEN 未配置 = 服务端配置错误，拒绝所有签名请求
+  if (!env.APP_TOKEN) return json({ error: 'server misconfigured' }, 500);
+  const token = bearerToken(request.headers.get('Authorization'));
+  if (!token || !constantTimeEqual(token, env.APP_TOKEN)) {
+    return json({ error: 'unauthorized' }, 401);
+  }
   if (!env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.R2_BUCKET) {
     return json({ error: 'server misconfigured' }, 500);
   }

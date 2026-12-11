@@ -10,6 +10,7 @@ const env = {
   R2_REGION: 'auto',
   R2_ENDPOINT: 'https://example.r2.cloudflarestorage.com',
   MAX_TTL: '900',
+  APP_TOKEN: 'test',
 };
 
 function req(url: string, method = 'GET', headers: Record<string, string> = {}): Request {

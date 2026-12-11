@@ -28,6 +28,8 @@ struct LockView: View {
 struct ContentView: View {
     @ObservedObject var session: AppSession
     @State private var showRecoveryExport = false
+    @State private var backupResult: String?
+    @State private var isBackingUp = false
 
     var body: some View {
         NavigationStack {
@@ -39,6 +41,19 @@ struct ContentView: View {
                 Text("照片在本地加密后上传，云端只存密文。")
                     .font(.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+
+                Button(isBackingUp ? "备份中…" : "立即备份") {
+                    isBackingUp = true
+                    Task {
+                        let r = await BackgroundSync.runNow(session: session)
+                        backupResult = "成功 \(r.succeeded) / 失败 \(r.failed)"
+                        isBackingUp = false
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isBackingUp)
+
+                if let backupResult { Text(backupResult).font(.caption) }
 
                 Button("导出恢复包") { showRecoveryExport = true }
                     .buttonStyle(.bordered)

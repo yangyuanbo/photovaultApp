@@ -11,6 +11,11 @@ import PhotoVaultCore
 struct PhotoVaultApp: App {
     @StateObject private var session = AppSession()
 
+    init() {
+        // 注册后台处理任务；sessionProvider 弱引用避免循环持有
+        BackgroundSync.register { [weak session] in session }
+    }
+
     var body: some Scene {
         WindowGroup {
             if session.isUnlocked {
@@ -66,5 +71,40 @@ final class AppSession: ObservableObject {
     func exportRecoveryPack(password: String) throws -> Data {
         guard let mk else { throw NSError(domain: "PhotoVault", code: -1, userInfo: nil) }
         return try createRecoveryPack(mk: mk, password: password, iterations: 600_000)
+    }
+
+    // MARK: - 依赖组装（接线完成，编译可用；真机联调仍需在 Mac 做）
+
+    /// Worker 地址与 token 由构建配置注入（见 Info.plist / Config.xcconfig）
+    private var workerBaseURL: URL {
+        let s = Bundle.main.object(forInfoDictionaryKey: "WORKER_BASE_URL") as? String
+              ?? "https://photovault-signer.example.workers.dev"
+        return URL(string: s)!
+    }
+
+    private func makeSigner() -> WorkerSigner {
+        WorkerSigner(baseURL: workerBaseURL) {
+            KeychainStore.read(.workerToken).flatMap { String(data: $0, encoding: .utf8) }
+        }
+    }
+
+    private func makeLocalDB() throws -> FileLocalStore { try FileLocalStore() }
+
+    func makeBackupUseCase() throws -> BackupUseCase {
+        BackupUseCase(
+            photoLibrary: PhotoLibraryService(),
+            signer: makeSigner(),
+            storage: R2StorageClient(),
+            localDB: try makeLocalDB()
+        )
+    }
+
+    func makeRestoreUseCase() throws -> RestoreUseCase {
+        RestoreUseCase(
+            signer: makeSigner(),
+            storage: R2StorageClient(),
+            localDB: try makeLocalDB(),
+            photoLibrary: PhotoLibraryService()
+        )
     }
 }

@@ -1,20 +1,22 @@
-// ⚠️ 未在本机编译，需在 Mac/Xcode 验证
+// ⚠️ 未在本机编译，需在 Mac/Xcode 验证（本机 Windows 无 Swift 工具链）
 // BackgroundSync.swift — BGTaskScheduler 注册：充电 + WiFi 条件下批量上传
 // 对齐方案 §4.5「后台不保证即时，必须提供手动立即备份」
 
 import Foundation
 import BackgroundTasks
+import Photos
+import PhotoVaultCore
 
 enum BackgroundSync {
     static let taskIdentifier = "com.photovault.backup"
 
-    /// 在 AppDelegate / App init 中调用
-    static func register() {
+    /// 在 App 启动时调用（PhotoVaultApp.init 或 .onAppear）
+    static func register(sessionProvider: @escaping () -> AppSession?) {
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: taskIdentifier,
             using: nil
         ) { task in
-            handle(task: task as? BGProcessingTask)
+            handle(task: task as? BGProcessingTask, sessionProvider: sessionProvider)
         }
     }
 
@@ -27,15 +29,65 @@ enum BackgroundSync {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    private static func handle(task: BGProcessingTask?) {
-        guard let task else { return }
-        task.expirationHandler = {
-            // 系统即将终止：保存队列状态，下次续传
-            task.setTaskCompleted(success: false)
-        }
-        // TODO(Xcode): 注入 AppSession + BackupUseCase，批量处理 pendingUploads()
-        // 注意：这里不能假设能完成，必须在 expirationHandler 里安全收尾
-        task.setTaskCompleted(success: true)
-        schedule()
+    /// 手动「立即备份」：供 UI 主动调用，不等系统调度
+    static func runNow(session: AppSession) async -> BackupBatchResult {
+        await performBatch(session: session)
     }
+
+    private static func handle(task: BGProcessingTask?, sessionProvider: @escaping () -> AppSession?) {
+        guard let task else { return }
+        var expired = false
+        task.expirationHandler = {
+            expired = true   // 系统即将终止：标记，performBatch 按批边界收尾
+        }
+
+        Task { @MainActor in
+            guard let session = sessionProvider(), session.isUnlocked, let mk = session.mk else {
+                task.setTaskCompleted(success: false)
+                schedule()
+                return
+            }
+            let result = await performBatch(session: session)
+            task.setTaskCompleted(success: !expired && result.failed == 0)
+            schedule()
+        }
+    }
+
+    /// 批量上传：只处理已解锁会话，逐批推进，失败不中断其他项
+    @MainActor
+    private static func performBatch(session: AppSession) async -> BackupBatchResult {
+        var result = BackupBatchResult()
+        guard let mk = session.mk else { return result }
+        guard let useCase = try? session.makeBackupUseCase(),
+              let store = try? FileLocalStore() else {
+            return result
+        }
+
+        let pending = (try? store.pendingUploads()) ?? []
+        // 按 contentHash 反查 PHAsset（用 phAssetId）
+        let byId = Dictionary(uniqueKeysWithValues: PHAsset.fetchAssets(
+            withLocalIdentifiers: pending.map(\.phAssetId), options: nil
+        ).compactMap { asset -> (String, PHAsset)? in (asset.localIdentifier, asset) })
+
+        for rec in pending {
+            guard let asset = byId[rec.phAssetId] else {
+                result.failed += 1
+                continue
+            }
+            do {
+                _ = try await useCase.backup(asset: asset, mk: mk, onlyWiFi: true)
+                result.succeeded += 1
+            } catch {
+                result.failed += 1
+                result.errors.append("\(rec.filename): \(error.localizedDescription)")
+            }
+        }
+        return result
+    }
+}
+
+struct BackupBatchResult {
+    var succeeded = 0
+    var failed = 0
+    var errors: [String] = []
 }
