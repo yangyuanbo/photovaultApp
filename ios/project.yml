@@ -1,0 +1,57 @@
+# XcodeGen 工程定义（推荐的构建方式）
+# ⚠️ 未在本机验证，需在 Mac/XcodeGen 环境验证
+#
+# 用法：
+#   1) 安装 XcodeGen：brew install xcodegen
+#   2) 在 ios/ 目录执行：xcodegen generate
+#   3) 打开生成的 PhotoVault.xcodeproj
+# 生成后本文件不再是工程真相来源，改配置请改这里再重新 generate。
+
+name: PhotoVault
+options:
+  bundleIdPrefix: com.photovault
+  deploymentTarget:
+    iOS: "16.0"          # ShareLink(iOS16+) / async URLSession(iOS15+)
+  xcodeVersion: "15.0"
+  groupSortPosition: top
+
+settingGroups:
+  common:
+    settings:
+      SWIFT_VERSION: "5.9"
+      PRODUCT_BUNDLE_IDENTIFIER: com.photovault.app
+      DEVELOPMENT_TEAM: ""          # ← 填你的 Apple Developer Team ID
+      CODE_SIGN_STYLE: Automatic
+      TARGETED_DEVICE_FAMILY: "1,2" # iPhone + iPad
+      SWIFT_OBJC_BRIDGING_HEADER: PhotoVault/PhotoVault-Bridging-Header.h
+      INFOPLIST_FILE: PhotoVault/Info.plist
+      ENABLE_BITCODE: false
+
+targets:
+  PhotoVault:
+    type: application
+    platform: iOS
+    sources:
+      - path: PhotoVault
+        excludes:
+          - "**/.DS_Store"
+          # 核心模块已抽到 PhotoVaultCore Swift Package（见 packages/dependencies），
+          # 旧的重复副本已删除，避免两份代码漂移。
+    dependencies:
+      - package: PhotoVaultCore
+        product: PhotoVaultCore
+    settings:
+      groups: [common]
+
+packages:
+  PhotoVaultCore:
+    path: PhotoVaultCore
+    info:
+      path: PhotoVault/Info.plist
+      properties:
+        CFBundleDisplayName: 云相册
+        UIBackgroundModes:
+          - processing
+        NSPhotoLibraryUsageDescription: 读取相册以备份您的照片和视频
+        NSPhotoLibraryAddUsageDescription: 保存下载的照片到相册
+        NSFaceIDUsageDescription: 解锁加密密钥

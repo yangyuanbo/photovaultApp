@@ -1,0 +1,38 @@
+# ⚠️ 未在本机验证，需在公开 GitHub 仓库上实际运行确认
+# 目的：用 macOS runner 真编译 Swift 核心并跑 XCTest，补上「Swift 未验证」缺口。
+# 公开仓库标准 runner 免费不限时长；私有仓库 macOS 按 10× 扣额度（2026-12 政策，以官网为准）。
+
+name: iOS Core CI
+
+on:
+  push:
+    paths:
+      - 'ios/PhotoVaultCore/**'
+      - '.github/workflows/ios-core-ci.yml'
+  pull_request:
+    paths:
+      - 'ios/PhotoVaultCore/**'
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & test PhotoVaultCore on macOS
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Build core package
+        working-directory: ios/PhotoVaultCore
+        run: swift build -v
+
+      - name: Run XCTest
+        working-directory: ios/PhotoVaultCore
+        run: swift test -v
+
+      - name: Summary
+        if: always()
+        run: echo "Core CI finished with status ${{ job.status }}"
