@@ -2,6 +2,7 @@
 .env.local
 .env
 rclone.conf
+SSH_KEY_INFO.txt
 ios/PhotoVault/GoogleService-Info.plist
 *.p12
 *.p8
