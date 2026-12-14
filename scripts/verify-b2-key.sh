@@ -27,12 +27,14 @@ RESP=$(curl -s --max-time 25 -u "$KEYID:$APPKEY" \
 echo "$RESP" | "C:/Users/admin/.workbuddy/binaries/python/versions/3.13.12/python.exe" -c "
 import sys,json
 d=json.load(sys.stdin)
-if 'accountId' in d:
+# 关键：成功的标志是同时有 accountId AND apiUrl AND authToken，
+# 不能只看 accountId（错误响应也可能带该字段）——否则会误判。
+if 'accountId' in d and 'apiUrl' in d and 'authToken' in d:
     print('✅ 密钥有效！')
     print('  accountId:', d['accountId'])
     print('  apiUrl:', d.get('apiUrl'))
-    print('  -> 密钥没问题，403 是 PhotoVault 签名代码的问题（M2 相关）')
 else:
-    print('❌ 密钥无效:', d.get('status'), d.get('message') or d.get('code'))
-    print('  -> 这就是 PUT 403 的根因，需要正确的 keyID + applicationKey')
+    print('❌ 密钥无效:', 'status=',d.get('status'),'|',d.get('message') or d.get('code'))
+    print('  -> 需要正确的 keyID + applicationKey（applicationKey 只显示一次，忘了要重建）')
+    print('  原始响应:', json.dumps(d, ensure_ascii=False)[:300])
 " 2>/dev/null || { echo "响应原文:"; echo "$RESP" | head -c 400; }
