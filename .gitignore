@@ -3,7 +3,8 @@
 .env
 rclone.conf
 SSH_KEY_INFO.txt
-wrangler.toml              # 本地真配置（含 bucket/region），模板是 wrangler.toml.example
+# 本地真配置（含 bucket/region），模板是 wrangler.toml.example
+wrangler.toml
 node_modules/
 ios/PhotoVault/GoogleService-Info.plist
 *.p12
