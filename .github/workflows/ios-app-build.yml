@@ -34,11 +34,18 @@ jobs:
 
       - name: Generate Xcode project
         working-directory: ios
-        run: xcodegen generate --spec project.yml
+        run: |
+          set -x
+          xcodegen generate --spec project.yml
+          echo "=== 生成的文件 ==="
+          ls -la PhotoVault.xcodeproj || true
+          echo "=== 可用 scheme ==="
+          xcodebuild -list -project PhotoVault.xcodeproj || true
 
       - name: Build for simulator (no code signing)
         working-directory: ios
         run: |
+          set -x
           xcodebuild build \
             -project PhotoVault.xcodeproj \
             -scheme PhotoVault \
@@ -47,8 +54,7 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            ONLY_ACTIVE_ARCH=NO \
-            -quiet
+            ONLY_ACTIVE_ARCH=NO
 
       - name: Summary
         if: always()
