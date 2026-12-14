@@ -18,6 +18,10 @@ on:
       - 'ios/project.yml'
   workflow_dispatch:
 
+# 需要 contents: write 才能把 IPA 推到 ipa-download 分支
+permissions:
+  contents: write
+
 jobs:
   build-ipa:
     name: Build unsigned IPA (iphoneos, no signing)
@@ -25,6 +29,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
 
       - name: Show Xcode version
         run: xcodebuild -version
@@ -77,6 +83,28 @@ jobs:
           name: PhotoVault-unsigned-IPA
           path: ios/build/PhotoVault-unsigned.ipa
           retention-days: 30
+
+      # 关键：把 IPA 推到 ipa-download 分支，用户用 git pull 就能拿到，
+      # 完全绕开 GitHub artifact 下载需要的网页登录态（用户网页端不稳定）。
+      - name: Publish IPA to git branch
+        if: github.event_name == 'push'
+        env:
+          IPA_PATH: ios/build/PhotoVault-unsigned.ipa
+        run: |
+          set -e
+          # 先把 IPA 复制出工作区，避免 git rm 误删
+          IPA_COPY="$RUNNER_TEMP/PhotoVault-unsigned.ipa"
+          cp "$IPA_PATH" "$IPA_COPY"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # 切到孤立分支，只放 IPA，保持仓库干净
+          git checkout --orphan ipa-download
+          git rm -rf . >/dev/null 2>&1 || true
+          cp "$IPA_COPY" ./PhotoVault-unsigned.ipa
+          git add -f PhotoVault-unsigned.ipa
+          git commit -m "chore: publish unsigned IPA build ${{ github.sha }}" || true
+          git push -f origin ipa-download
+          echo "::notice::IPA_BRANCH_PUSHED https://github.com/yangyuanbo/photovaultApp/tree/ipa-download"
 
       - name: Summary
         if: always()
