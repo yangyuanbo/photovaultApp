@@ -56,3 +56,19 @@ targets:
 packages:
   PhotoVaultCore:
     path: PhotoVaultCore
+
+# 显式声明 scheme，否则 xcodebuild -scheme PhotoVault 找不到（CI 曾因此秒退 exit 65）
+schemes:
+  PhotoVault:
+    build:
+      targets:
+        PhotoVault: all
+    run:
+      config: Debug
+      executable: PhotoVault
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
