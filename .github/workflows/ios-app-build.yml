@@ -1,0 +1,55 @@
+# ⚠️ 未在本机验证，首次运行需按日志微调
+# 目的：在 macOS runner 上编译 iOS App 层（SwiftUI/Photos/后台），
+#       暴露那些从未编译过的 UI 代码里的错误。模拟器编译免签名，不需要 Apple 账号。
+# 注意：这是「编译验证」，不是真机运行；签名/FaceID/照片权限仍需真机。
+
+name: iOS App Build
+
+on:
+  push:
+    paths:
+      - 'ios/PhotoVault/**'
+      - 'ios/PhotoVaultCore/**'
+      - 'ios/project.yml'
+      - '.github/workflows/ios-app-build.yml'
+  pull_request:
+    paths:
+      - 'ios/PhotoVault/**'
+      - 'ios/project.yml'
+  workflow_dispatch:
+
+jobs:
+  build-app:
+    name: Build iOS App (simulator, no signing)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Build for simulator (no code signing)
+        working-directory: ios
+        run: |
+          xcodebuild build \
+            -project PhotoVault.xcodeproj \
+            -scheme PhotoVault \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            -quiet
+
+      - name: Summary
+        if: always()
+        run: echo "iOS App build finished with status ${{ job.status }}"
