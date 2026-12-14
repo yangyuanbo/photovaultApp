@@ -35,12 +35,11 @@ jobs:
       - name: Generate Xcode project
         working-directory: ios
         run: |
-          set -x
           xcodegen generate --spec project.yml
-          echo "=== 生成的文件 ==="
-          ls -la PhotoVault.xcodeproj || true
-          echo "=== 可用 scheme ==="
-          xcodebuild -list -project PhotoVault.xcodeproj || true
+          echo "::group::schemes"
+          xcodebuild -list -project PhotoVault.xcodeproj 2>&1 | tee schemes.txt
+          sed 's/^/::notice::SCHEME /' schemes.txt
+          echo "::endgroup::"
 
       - name: Build for simulator (no code signing)
         working-directory: ios
@@ -56,9 +55,9 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             ONLY_ACTIVE_ARCH=NO 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
+          tail -40 build.log | sed 's/^/::notice::BUILD /'
           if [ "$status" -ne 0 ]; then
-            echo "::error::BUILD_FAILED extract below"
-            grep -E "error:|xcodebuild: error|No such|scheme" build.log | head -30 | while IFS= read -r line; do
+            grep -E "error:|xcodebuild: error|No such|scheme|FAILED" build.log | head -30 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit "$status"
