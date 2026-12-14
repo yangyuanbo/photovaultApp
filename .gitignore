@@ -3,6 +3,8 @@
 .env
 rclone.conf
 SSH_KEY_INFO.txt
+# 含真实 B2 applicationKey，绝不能进仓库
+b2key.txt
 # 本地真配置（含 bucket/region），模板是 wrangler.toml.example
 wrangler.toml
 node_modules/

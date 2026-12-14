@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 生成 wrangler.toml（B2 版签名 Worker 配置）
 # 用法：bash scripts/setup-b2-worker.sh <bucket名> <region> [worker名]
-# 例：  bash scripts/setup-b2-worker.sh photovault-photos us-west-004
+# 例：  bash scripts/setup-b2-worker.sh photovault-photos us-east-005
 #
 # 前置：你已在 Backblaze B2 建好桶，并从桶详情看到 region。
 # 之后还需：npx wrangler login → 3 条 secret put → npx wrangler deploy
@@ -13,8 +13,8 @@ WORKER="${3:-photovault-signer}"
 
 if [ -z "$BUCKET" ] || [ -z "$REGION" ]; then
   echo "用法: bash scripts/setup-b2-worker.sh <bucket名> <region> [worker名]"
-  echo "例如: bash scripts/setup-b2-worker.sh photovault-photos us-west-004"
-  echo "（region 在 B2 桶详情页可见，形如 us-west-004，不能填 auto）"
+  echo "例如: bash scripts/setup-b2-worker.sh photovault-photos us-east-005"
+  echo "（region 在 B2 桶详情页可见，形如 us-east-005，不能填 auto）"
   exit 1
 fi
 

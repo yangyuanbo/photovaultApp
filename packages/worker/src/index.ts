@@ -5,7 +5,7 @@
  * 图片明文绝不经过 Worker；API Key 只存在于 Worker 环境变量。
  * 存储后端：Backblaze B2（2026-12 从 R2 切换，因 R2 开通需绑卡）。
  * 变量名仍为 R2_*（兼容现有代码），但值填 B2 的：
- *   R2_ENDPOINT=https://s3.<region>.backblazeb2.com, R2_REGION=<region 如 us-west-004>
+ *   R2_ENDPOINT=https://s3.<region>.backblazeb2.com, R2_REGION=<region 如 us-east-005>
  * B2 用 path-style 寻址（/bucket/key），与本实现的 canonicalUri 一致。
  *
  * 安全纪律：

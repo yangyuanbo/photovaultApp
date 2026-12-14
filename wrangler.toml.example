@@ -11,8 +11,8 @@ compatibility_date = "2026-12-01"
 
 [vars]
 R2_BUCKET = "photovault"                                  # B2 的 bucket 名
-R2_REGION = "us-west-004"                                 # ← 改成你 B2 桶详情页显示的 region（不能填 auto）
-R2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"    # ← 改成 https://s3.<你的region>.backblazeb2.com
+R2_REGION = "us-east-005"                                 # ← 改成你 B2 桶详情页显示的 region（不能填 auto）
+R2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"    # ← 改成 https://s3.<你的region>.backblazeb2.com
 MAX_TTL = "900"
 
 # 用以下命令设置机密（不要写进文件）：
