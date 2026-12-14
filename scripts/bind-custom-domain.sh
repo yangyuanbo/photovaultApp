@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 给签名 Worker 绑定自定义域名（解决 workers.dev 国内被墙）
 # 用法：bash scripts/bind-custom-domain.sh <完整域名> [根域名]
-# 例：  bash scripts/bind-custom-domain.sh sign.photovault-yyb.cc.cd photovault-yyb.cc.cd
+# 例：  bash scripts/bind-custom-domain.sh sign.photovault.cc.cd photovault.cc.cd
 #
 # 前置（关键！否则报 10082 Can't infer zone from route）：
 #   域名必须先作为站点加到 Cloudflare、把 NS 改到 CF、且状态变 Active。
@@ -11,12 +11,12 @@
 
 set -e
 DOMAIN="${1}"
-# 根域名默认取域名的后两段（sign.photovault-yyb.cc.cd → photovault-yyb.cc.cd）
+# 根域名默认取域名的后两段（sign.photovault.cc.cd → photovault.cc.cd）
 ROOT="${2:-$(echo "$DOMAIN" | awk -F. '{print $(NF-1)"."$NF}')}"
 
 if [ -z "$DOMAIN" ]; then
   echo "用法: bash scripts/bind-custom-domain.sh <完整域名> [根域名]"
-  echo "例如: bash scripts/bind-custom-domain.sh sign.photovault-yyb.cc.cd"
+  echo "例如: bash scripts/bind-custom-domain.sh sign.photovault.cc.cd"
   exit 1
 fi
 
