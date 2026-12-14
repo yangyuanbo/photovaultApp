@@ -41,7 +41,7 @@ jobs:
       - name: Build for simulator (no code signing)
         working-directory: ios
         run: |
-          set -o pipefail
+          set +e
           xcodebuild build \
             -project PhotoVault.xcodeproj \
             -scheme PhotoVault \
@@ -50,9 +50,10 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            ONLY_ACTIVE_ARCH=NO 2>&1 | tee build.log
-          status=${PIPESTATUS[0]}
-          echo "::notice::BUILD_TAIL $(tail -30 build.log | tr '\n' '|')"
+            ONLY_ACTIVE_ARCH=NO > build.log 2>&1
+          status=$?
+          echo "::notice::BUILD_EXIT $status"
+          echo "::notice::BUILD_TAIL $(tail -35 build.log | tr '\n' '|')"
           exit "$status"
 
       - name: Summary
