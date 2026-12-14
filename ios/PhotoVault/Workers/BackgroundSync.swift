@@ -42,7 +42,7 @@ enum BackgroundSync {
         }
 
         Task { @MainActor in
-            guard let session = sessionProvider(), session.isUnlocked, let mk = session.mk else {
+            guard let session = sessionProvider(), session.isUnlocked, session.mk != nil else {
                 task.setTaskCompleted(success: false)
                 schedule()
                 return
@@ -64,10 +64,12 @@ enum BackgroundSync {
         }
 
         let pending = (try? store.pendingUploads()) ?? []
-        // 按 contentHash 反查 PHAsset（用 phAssetId）
-        let byId = Dictionary(uniqueKeysWithValues: PHAsset.fetchAssets(
-            withLocalIdentifiers: pending.map(\.phAssetId), options: nil
-        ).compactMap { asset -> (String, PHAsset)? in (asset.localIdentifier, asset) })
+        // 按 phAssetId 反查 PHAsset。PHFetchResult 不是 Sequence，需用 enumerateObjects
+        var byId: [String: PHAsset] = [:]
+        let fetch = PHAsset.fetchAssets(withLocalIdentifiers: pending.map(\.phAssetId), options: nil)
+        fetch.enumerateObjects { asset, _, _ in
+            byId[asset.localIdentifier] = asset
+        }
 
         for rec in pending {
             guard let asset = byId[rec.phAssetId] else {
