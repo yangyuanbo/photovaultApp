@@ -12,7 +12,8 @@ options:
   bundleIdPrefix: com.photovault
   deploymentTarget:
     iOS: "16.0"          # ShareLink(iOS16+) / async URLSession(iOS15+)
-  xcodeVersion: "15.0"
+  # 14.3 兼容 macOS 12 虚拟机（Xcode 15 需 macOS 13.5+）；如用新版 Mac 可改回 "15.0"
+  xcodeVersion: "14.3"
   groupSortPosition: top
 
 settingGroups:
