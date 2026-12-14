@@ -1,15 +1,21 @@
 # Cloudflare Worker 配置样例（复制为 wrangler.toml 后填真实值）
-# ⚠️ 密钥绝不写进本文件，用 `wrangler secret put R2_SECRET_ACCESS_KEY`
+# ⚠️ 密钥绝不写进本文件，用 `wrangler secret put ...`
+#
+# 架构（2026-12-14 更新）：Cloudflare Worker 只做签名（免费层不绑卡），
+# 存储用 Backblaze B2（免费 10GB、注册不绑卡）。R2 因开通需绑卡已弃用。
+# Worker 变量名保留 R2_* 以兼容现有代码，但值填 B2 的。
+
 name = "photovault-signer"
 main = "packages/worker/src/index.ts"
 compatibility_date = "2026-12-01"
 
 [vars]
-R2_BUCKET = "photovault"
-R2_REGION = "auto"
-R2_ENDPOINT = "https://<accountid>.r2.cloudflarestorage.com"
+R2_BUCKET = "photovault"                                  # B2 的 bucket 名
+R2_REGION = "us-west-004"                                 # ← 改成你 B2 桶详情页显示的 region（不能填 auto）
+R2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"    # ← 改成 https://s3.<你的region>.backblazeb2.com
 MAX_TTL = "900"
 
 # 用以下命令设置机密（不要写进文件）：
-#   wrangler secret put R2_ACCESS_KEY_ID
-#   wrangler secret put R2_SECRET_ACCESS_KEY
+#   wrangler secret put R2_ACCESS_KEY_ID       # B2 的 keyID
+#   wrangler secret put R2_SECRET_ACCESS_KEY   # B2 的 applicationKey
+#   wrangler secret put APP_TOKEN              # 客户端 Bearer 共享密钥

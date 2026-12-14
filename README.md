@@ -1,6 +1,6 @@
 # PhotoVault — 加密云相册（MVP）
 
-iPhone 照片/视频本地加密后上传 Cloudflare R2 的自用备份工具。明文不出设备，服务端只签名。
+iPhone 照片/视频本地加密后上传 Backblaze B2 的自用备份工具。明文不出设备，Cloudflare Worker 只签名。两边免费层都不绑卡。
 
 > 详细文档：`F:\yyb personal\Obsidian\photoApp`（项目知识库，含 00~10 全部文档）。
 > 远端仓库：`git@github.com:yangyuanbo/photovaultApp.git`（Private）
@@ -33,7 +33,7 @@ node --test --experimental-strip-types packages/core/test/*.test.ts packages/wor
   ```
 
 ## 部署
-1. Worker：`cp wrangler.toml.example wrangler.toml`，填 bucket/endpoint，`wrangler secret put R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `APP_TOKEN`，`wrangler deploy`。详细步骤见知识库 `10-R2真实联调清单`。
+1. Worker：`cp wrangler.toml.example wrangler.toml`，填 B2 的 bucket/region/endpoint（注意 region 不能填 auto），`wrangler secret put R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `APP_TOKEN`（填 B2 的 keyID/applicationKey），`wrangler deploy`。**第一次照着点见知识库 `11-R2联调手把手`**（存储已改用 B2）。
 2. iOS：`cd ios && brew install xcodegen && xcodegen generate`，Xcode 打开 `PhotoVault.xcodeproj`，选模拟器或真机编译运行。**无需 GRDB**（用 FileLocalStore）；本机 Windows 无法编译。
 3. 电脑冗余：复制 `scripts/rclone-photo-vault.conf.example` 填凭证，任务计划程序跑 `scripts/sync-backup.ps1`。
 
@@ -47,4 +47,4 @@ node --test --experimental-strip-types packages/core/test/*.test.ts packages/wor
 - ✅ Swift 核心 15 XCTest 真编译真执行通过（macOS CI）
 - ✅ Worker M1 鉴权已修（APP_TOKEN 恒定时间比对 + fail-closed）
 - ✅ iOS App 层真编译通过（macOS CI，run 49231533568）
-- ⛔ 仍待：SigV4 payload hash 真实 R2 联调（M2）、PBKDF2 真机性能（M3）、端到端恢复演练（详见知识库 05-代码评审 / 10-R2清单）
+- ⛔ 仍待：SigV4 payload hash 真实 B2 联调（M2）、PBKDF2 真机性能（M3）、端到端恢复演练（详见知识库 05-代码评审 / 11-R2联调手把手）

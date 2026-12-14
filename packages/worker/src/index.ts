@@ -1,8 +1,12 @@
 /**
  * Cloudflare Worker 签名服务（MVP）
  *
- * 职责边界（方案 §4.1）：只签发 R2 的短时效预签名 URL，
+ * 职责边界（方案 §4.1）：只签发 S3 兼容存储的短时效预签名 URL，
  * 图片明文绝不经过 Worker；API Key 只存在于 Worker 环境变量。
+ * 存储后端：Backblaze B2（2026-12 从 R2 切换，因 R2 开通需绑卡）。
+ * 变量名仍为 R2_*（兼容现有代码），但值填 B2 的：
+ *   R2_ENDPOINT=https://s3.<region>.backblazeb2.com, R2_REGION=<region 如 us-west-004>
+ * B2 用 path-style 寻址（/bucket/key），与本实现的 canonicalUri 一致。
  *
  * 安全纪律：
  *   - 所有 key 必须经 isSafeRemoteKey 白名单校验（从 core 复制同款正则，避免 Worker 跨包依赖）
@@ -11,7 +15,7 @@
  *     APP_TOKEN 未配置则 fail-closed 返回 500（不再"任何 token 都放行"）
  *
  * 验证：本地 node:test 用真实 Web Crypto 计算 SigV4，非 mock。
- * AI 置信度：82%｜依据：AWS SigV4 规范 + 本地测试｜人工已审阅：否（需真实 R2 联调）
+ * AI 置信度：82%｜依据：AWS SigV4 规范 + 本地测试｜人工已审阅：否（需真实 B2 联调）
  */
 
 export interface WorkerEnv {
