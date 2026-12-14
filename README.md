@@ -25,7 +25,7 @@ node --test --experimental-strip-types packages/core/test/*.test.ts packages/wor
 
 ## 编译验证（已跑通的部分）
 - ✅ **Swift 核心**：GitHub Actions `iOS Core CI` 在 macos-latest 上 `swift build` + `swift test`，15 个 XCTest 真编译真执行通过（run 49224723822）。
-- ⏳ **iOS App 层**：`iOS App Build` workflow 已配置（XcodeGen + xcodebuild 模拟器免签名），待在 Actions 里确认结果。
+- ✅ **iOS App 层**：`iOS App Build` workflow（XcodeGen + xcodebuild 模拟器免签名）真编译通过（run 49231533568，Xcode 26.6）。修了 3 个真实编译错误：缺显式 scheme、PHFetchResult 用 enumerateObjects、HTTPURLResponse.headers → allHeaderFields。
 - 本机静态检查（Windows 降级验证）：
   ```bash
   python scripts/check_swift_static.py
@@ -46,5 +46,5 @@ node --test --experimental-strip-types packages/core/test/*.test.ts packages/wor
 - ✅ TS 核心 34 测试全绿（本机）
 - ✅ Swift 核心 15 XCTest 真编译真执行通过（macOS CI）
 - ✅ Worker M1 鉴权已修（APP_TOKEN 恒定时间比对 + fail-closed）
-- ⏳ iOS App 层编译（CI workflow 已配，待确认结果）
+- ✅ iOS App 层真编译通过（macOS CI，run 49231533568）
 - ⛔ 仍待：SigV4 payload hash 真实 R2 联调（M2）、PBKDF2 真机性能（M3）、端到端恢复演练（详见知识库 05-代码评审 / 10-R2清单）
