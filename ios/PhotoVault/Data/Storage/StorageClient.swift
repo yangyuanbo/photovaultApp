@@ -45,8 +45,11 @@ struct R2StorageClient: Storing {
         guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw StorageError.uploadFailed((resp as? HTTPURLResponse)?.statusCode ?? -1)
         }
-        // ETag 带引号，去掉
-        return http.headers["ETag"]?.trimmingCharacters(in: CharacterSet(charactersIn: "\"")) ?? ""
+        // ETag 带引号，去掉。用 allHeaderFields 兼容所有 iOS 版本（headers 属性需较新 SDK）
+        let etag = http.allHeaderFields["ETag"] as? String
+              ?? http.allHeaderFields["etag"] as? String
+              ?? ""
+        return etag.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
     }
 
     func download(from signedURL: URL) async throws -> Data {
