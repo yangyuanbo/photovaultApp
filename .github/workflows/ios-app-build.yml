@@ -45,7 +45,7 @@ jobs:
       - name: Build for simulator (no code signing)
         working-directory: ios
         run: |
-          set -x
+          set -o pipefail
           xcodebuild build \
             -project PhotoVault.xcodeproj \
             -scheme PhotoVault \
@@ -54,7 +54,15 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            ONLY_ACTIVE_ARCH=NO
+            ONLY_ACTIVE_ARCH=NO 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::BUILD_FAILED extract below"
+            grep -E "error:|xcodebuild: error|No such|scheme" build.log | head -30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit "$status"
+          fi
 
       - name: Summary
         if: always()
