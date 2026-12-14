@@ -38,12 +38,15 @@ RESP=$(curl -s --max-time 25 -u "$KEYID:$APPKEY" \
 echo "$RESP" | "$PY" -c "
 import sys,json
 d=json.load(sys.stdin)
-# B2 成功响应含 authToken；失败响应含 code+status。以 authToken 为准，不依赖 accountId。
-if d.get('authToken'):
+# B2 v3 成功响应：有 accountId + apiInfo；失败响应：有 code + status(401)。
+# 不能用 authToken 判断——v3 里它在 apiInfo 内，顶层没有。
+if d.get('accountId') and d.get('apiInfo') and not d.get('code'):
     info=d.get('apiInfo',{})
+    storage=info.get('storageApi',{})
+    s3 = storage.get('apiUrl') if isinstance(storage,dict) else storage
     print('✅ 密钥有效！')
     print('  accountId:', d.get('accountId'))
-    print('  S3 endpoint:', info.get('storageApi'))
+    print('  S3 endpoint:', s3)
     print('  -> 可以把这两个值设进 Worker 了')
 else:
     print('❌ 密钥无效:', d.get('code'), '| status=', d.get('status'))
