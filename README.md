@@ -3,6 +3,8 @@
 iPhone 照片/视频本地加密后上传 Cloudflare R2 的自用备份工具。明文不出设备，服务端只签名。
 
 > 详细文档见 `F:\yyb personal\Obsidian\photoApp`（项目知识库）。
+> 远端仓库：`git@github.com:yangyuanbo/photovaultApp.git`
+> CI：push 到 `ios/PhotoVaultCore/**` 触发 macOS runner 编译核心（`iOS Core CI`）。
 
 ## 目录
 - `packages/core/` — 可验证核心（TypeScript，零依赖）：信封加密、对象模型
