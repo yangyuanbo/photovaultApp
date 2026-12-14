@@ -18,11 +18,16 @@ struct PhotoVaultApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if session.isUnlocked {
-                ContentView(session: session)
-            } else {
-                LockView(session: session)
+            Group {
+                if !session.isConfigured {
+                    SetupView(session: session)
+                } else if session.isUnlocked {
+                    ContentView(session: session)
+                } else {
+                    LockView(session: session)
+                }
             }
+            .onAppear { session.checkConfigured() }
         }
     }
 }
@@ -30,8 +35,33 @@ struct PhotoVaultApp: App {
 @MainActor
 final class AppSession: ObservableObject {
     @Published var isUnlocked = false
+    @Published var isConfigured = false
     @Published var errorMessage: String?
     private(set) var mk: SymmetricKey?
+
+    /// 是否已完成 Worker 配置（地址+token 都存进 Keychain）
+    func checkConfigured() {
+        isConfigured = KeychainStore.read(.workerToken) != nil
+                     && KeychainStore.read(.workerBaseURL) != nil
+    }
+
+    /// 保存 Worker 配置到 Keychain（token 不写死在程序里）
+    @discardableResult
+    func configure(workerURL: String, token: String) -> Bool {
+        guard let url = URL(string: workerURL), url.scheme == "https", !token.isEmpty else {
+            errorMessage = "请输入合法的 https 地址和 token"
+            return false
+        }
+        let okURL = KeychainStore.save(Data(workerURL.utf8), for: .workerBaseURL)
+        let okToken = KeychainStore.save(Data(token.utf8), for: .workerToken)
+        guard okURL && okToken else {
+            errorMessage = "保存失败（Keychain 错误）"
+            return false
+        }
+        bootstrap()               // 顺手生成 MK
+        isConfigured = true
+        return true
+    }
 
     /// 首启：生成 MK 并存 Keychain；已有则直接读
     func bootstrap() {
@@ -75,11 +105,15 @@ final class AppSession: ObservableObject {
 
     // MARK: - 依赖组装（接线完成，编译可用；真机联调仍需在 Mac 做）
 
-    /// Worker 地址与 token 由构建配置注入（见 Info.plist / Config.xcconfig）
+    /// Worker 地址从 Keychain 读（首次配置时录入），不写死在程序里
     private var workerBaseURL: URL {
-        let s = Bundle.main.object(forInfoDictionaryKey: "WORKER_BASE_URL") as? String
-              ?? "https://photovault-signer.example.workers.dev"
-        return URL(string: s)!
+        if let data = KeychainStore.read(.workerBaseURL),
+           let s = String(data: data, encoding: .utf8),
+           let url = URL(string: s) {
+            return url
+        }
+        // 兜底：理论上不会走到（未配置时 SetupView 会先显示）
+        return URL(string: "https://sign.photovault.cc.cd")!
     }
 
     private func makeSigner() -> WorkerSigner {

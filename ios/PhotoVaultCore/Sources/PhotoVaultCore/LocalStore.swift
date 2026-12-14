@@ -42,11 +42,12 @@ public final class FileLocalStore: LocalStoring {
     }
 }
 
-/// Keychain 包装：MK / 恢复包 / Worker token，绝不放 UserDefaults
+/// Keychain 包装：MK / 恢复包 / Worker 配置（地址+token），绝不放 UserDefaults
 public struct KeychainStore {
     public enum Key: String {
         case masterKeySeed = "photovault.mk"
         case workerToken = "photovault.worker.token"
+        case workerBaseURL = "photovault.worker.baseurl"
         case recoveryPack = "photovault.recovery.pack"
     }
 
