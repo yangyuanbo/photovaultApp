@@ -1,0 +1,83 @@
+# 产出 unsigned IPA，供 Windows 上用 Sideloadly 自签侧载到 iPhone
+# 与 ios-app-build.yml（模拟器编译验证）分开，互不影响。
+# 关键：-sdk iphoneos（真机架构）+ CODE_SIGNING_ALLOWED=NO（不签名）
+#       Sideloadly 会在用户电脑上用其免费 Apple ID 现场签名。
+
+name: iOS Unsigned IPA (sideload)
+
+on:
+  push:
+    paths:
+      - 'ios/PhotoVault/**'
+      - 'ios/PhotoVaultCore/**'
+      - 'ios/project.yml'
+      - '.github/workflows/ios-ipa-build.yml'
+  pull_request:
+    paths:
+      - 'ios/PhotoVault/**'
+      - 'ios/project.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Build unsigned IPA (iphoneos, no signing)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Build for device (no signing)
+        working-directory: ios
+        run: |
+          set +e
+          xcodebuild build \
+            -project PhotoVault.xcodeproj \
+            -scheme PhotoVault \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            CONFIGURATION_BUILD_DIR="$PWD/build/iphoneos" > ipa-build.log 2>&1
+          status=$?
+          echo "::notice::IPA_BUILD_EXIT $status"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::IPA_ERRORS $(grep -E 'error:' ipa-build.log | head -20 | tr '\n' '|')"
+            echo "::notice::IPA_TAIL $(tail -15 ipa-build.log | tr '\n' '|')"
+          fi
+          exit "$status"
+
+      - name: Pack unsigned IPA
+        working-directory: ios
+        run: |
+          set -e
+          APP=$(find build/iphoneos -maxdepth 1 -name '*.app' -type d | head -1)
+          echo "::notice::APP_PATH $APP"
+          test -n "$APP" || { echo "::error::NO_APP_BUNDLE 未找到 .app，检查编译步骤"; exit 1; }
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../PhotoVault-unsigned.ipa Payload)
+          ls -lh build/PhotoVault-unsigned.ipa
+          echo "::notice::IPA_SIZE $(du -h build/PhotoVault-unsigned.ipa | cut -f1)"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoVault-unsigned-IPA
+          path: ios/build/PhotoVault-unsigned.ipa
+          retention-days: 30
+
+      - name: Summary
+        if: always()
+        run: echo "Unsigned IPA build finished with status ${{ job.status }}"
