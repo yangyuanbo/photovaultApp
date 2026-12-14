@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # 给签名 Worker 绑定自定义域名（解决 workers.dev 国内被墙）
-# 用法：bash scripts/bind-custom-domain.sh <完整域名>
-# 例：  bash scripts/bind-custom-domain.sh sign.photovault-yyb.cc.cd
+# 用法：bash scripts/bind-custom-domain.sh <完整域名> [根域名]
+# 例：  bash scripts/bind-custom-domain.sh sign.photovault-yyb.cc.cd photovault-yyb.cc.cd
 #
-# 前置：
-#   1) 域名已托管到 Cloudflare 且站点状态 Active（DNS 的 NS 已改到 CF）
-#   2) wrangler.toml 已由 scripts/setup-b2-worker.sh 生成
-#   3) 已 wrangler login
+# 前置（关键！否则报 10082 Can't infer zone from route）：
+#   域名必须先作为站点加到 Cloudflare、把 NS 改到 CF、且状态变 Active。
+#   zone 未 Active 时绑域名一定失败——wrangler 没有建 zone 的命令，只能网页做。
 #
-# 做两件事：往 wrangler.toml 追加 [[routes]] 配置 + 重新 deploy
-# 官方语法已核实：routes[].pattern + custom_domain=true，CF 自动建 DNS/证书
+# 做三件事：检查 zone→修正 wrangler.toml 的 routes→重新 deploy
 
 set -e
 DOMAIN="${1}"
+# 根域名默认取域名的后两段（sign.photovault-yyb.cc.cd → photovault-yyb.cc.cd）
+ROOT="${2:-$(echo "$DOMAIN" | awk -F. '{print $(NF-1)"."$NF}')}"
 
 if [ -z "$DOMAIN" ]; then
-  echo "用法: bash scripts/bind-custom-domain.sh <完整域名>"
+  echo "用法: bash scripts/bind-custom-domain.sh <完整域名> [根域名]"
   echo "例如: bash scripts/bind-custom-domain.sh sign.photovault-yyb.cc.cd"
   exit 1
 fi
@@ -27,41 +27,83 @@ if [ ! -f wrangler.toml ]; then
   exit 1
 fi
 
-# 避免重复绑定
-if grep -q "custom_domain = true" wrangler.toml; then
-  echo "警告：wrangler.toml 已有 custom_domain 配置，当前内容："
-  grep -A2 "\[\[routes\]\]" wrangler.toml || true
-  echo "如要换域名，请手动编辑 wrangler.toml 里的 pattern 值。"
-else
-  cat >> wrangler.toml <<EOF
+echo "域名: $DOMAIN  |  根域名(zone): $ROOT"
 
-# 自定义域名（解决 workers.dev 国内 DNS 污染）
-[[routes]]
-pattern = "${DOMAIN}"
-custom_domain = true
-EOF
-  echo "已追加 routes 配置：pattern = ${DOMAIN}"
+# ---- 前置检查：zone 是否已 Actived（用 NS 查询判断，不依赖 API token）----
+echo ""
+echo "=== 前置检查：域名的 NS 是否已指向 Cloudflare ==="
+NS=$(nslookup -type=NS "$ROOT" 2>/dev/null | grep -oE '[a-z0-9-]+\.ns\.cloudflare\.com' | sort -u | head -2 || true)
+if [ -n "$NS" ]; then
+  echo "  ✅ NS 已指向 Cloudflare:"; echo "$NS" | sed 's/^/     /'
+  echo "  但请务必在 Cloudflare 网页确认站点状态是 Active（不是 Pending）。"
+else
+  echo "  ❌ 未查到 Cloudflare NS——zone 可能还没建或 NS 没改。"
+  echo "     请先做：Cloudflare → Add a site → 填 $ROOT → 复制 NS → 到域名注册商改 NS → 等 Active。"
+  echo "     zone 不是 Active 时绑域名会报 10082，建议现在先去完成这一步。"
+  read -r -p "     如果你确认 zone 已 Active，输入 yes 继续: " CONFIRM
+  [ "$CONFIRM" = "yes" ] || { echo "已取消。"; exit 1; }
 fi
 
+# ---- 修正 wrangler.toml：删掉旧的 routes 块，写新的（含 zone_name）----
 echo ""
-echo "=== 当前 wrangler.toml ==="
-cat wrangler.toml
+echo "=== 更新 wrangler.toml 的 routes 配置 ==="
+PY="C:/Users/admin/.workbuddy/binaries/python/versions/3.13.12/python.exe"
+if [ -x "$PY" ]; then
+"$PY" - "$ROOT" "$DOMAIN" <<'PYEOF'
+import sys
+root, domain = sys.argv[1], sys.argv[2]
+p = "wrangler.toml"
+lines = open(p, encoding="utf-8").read().splitlines()
+# 删除已有的 [[routes]] 及其后续属性行
+out, skip = [], False
+for ln in lines:
+    if ln.strip().startswith("[[routes]]"):
+        skip = True
+        continue
+    if skip:
+        s = ln.strip()
+        if s.startswith(("pattern", "custom_domain", "zone_name", "zone_id")):
+            continue
+        if s == "" or s.startswith("#"):
+            skip = False
+            out.append(ln)
+            continue
+        skip = False
+    out.append(ln)
+while out and out[-1].strip() == "":
+    out.pop()
+out += ["", "# 自定义域名（解决 workers.dev 国内 DNS 污染）", "[[routes]]",
+        f'pattern = "{domain}"', f'zone_name = "{root}"', "custom_domain = true"]
+open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PYEOF
+PY_OK=0
+else
+PY_OK=1
+fi
+if [ "$PY_OK" != "0" ]; then
+  echo "  python3 不可用，改用追加方式（若已有旧配置请先手动删除）"
+  if ! grep -q "custom_domain = true" wrangler.toml; then
+    cat >> wrangler.toml <<EOF
 
-# 选择 node：优先当前 node（>=22.19），否则用本机 managed node
+[[routes]]
+pattern = "${DOMAIN}"
+zone_name = "${ROOT}"
+custom_domain = true
+EOF
+  fi
+fi
+echo "已写入 routes（含 zone_name=$ROOT）："
+grep -A4 "\[\[routes\]\]" wrangler.toml || true
+
+# ---- 选择 node ----
 NODE_BIN="$(node --version 2>/dev/null || true)"
 if [[ "$NODE_BIN" =~ v([0-9]+)\.([0-9]+) ]] && (( BASH_REMATCH[1] > 22 || (BASH_REMATCH[1] == 22 && BASH_REMATCH[2] >= 19) )); then
-  RUNNER="npx"
-  echo "使用当前 node: $(node --version)"
+  RUNNER="npx"; echo "使用 node: $(node --version)"
 else
   MNODE="/c/Users/admin/.workbuddy/binaries/node/versions/22.22.2/node.exe"
-  if [ -x "$MNODE" ]; then
-    RUNNER="$MNODE node_modules/wrangler/bin/wrangler.js"
-    echo "当前 node 版本不足，使用 managed node: $($MNODE --version)"
-  else
-    echo "错误：node 版本需 >=22.19，且找不到 managed node。"
-    echo "请升级 node 或安装 v22.19+ 后重试。"
-    exit 1
-  fi
+  [ -x "$MNODE" ] || { echo "错误：node 需 >=22.19，且找不到 managed node"; exit 1; }
+  RUNNER="$MNODE node_modules/wrangler/bin/wrangler.js"
+  echo "当前 node 版本不足，使用 managed node: $($MNODE --version)"
 fi
 
 echo ""
