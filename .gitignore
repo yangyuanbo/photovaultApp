@@ -31,3 +31,6 @@ release/
 
 # 日志
 *.log
+
+# IPA 编译产物（走 ipa-download 分支分发，不进源码）
+*.ipa

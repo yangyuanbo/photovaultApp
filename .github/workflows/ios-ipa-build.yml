@@ -49,7 +49,7 @@ jobs:
           xcodebuild build \
             -project PhotoVault.xcodeproj \
             -scheme PhotoVault \
-            -configuration Debug \
+            -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO \
