@@ -47,4 +47,5 @@ node --test --experimental-strip-types packages/core/test/*.test.ts packages/wor
 - ✅ Swift 核心 15 XCTest 真编译真执行通过（macOS CI）
 - ✅ Worker M1 鉴权已修（APP_TOKEN 恒定时间比对 + fail-closed）
 - ✅ iOS App 层真编译通过（macOS CI，run 49231533568）
-- ⛔ 仍待：SigV4 payload hash 真实 B2 联调（M2）、PBKDF2 真机性能（M3）、端到端恢复演练（详见知识库 05-代码评审 / 11-R2联调手把手）
+- ✅ 云端完整链路打通：Worker 签名 → B2 真实 PUT/GET → 内容逐字节一致；**M2（UNSIGNED-PAYLOAD）验证通过**，走自定义域名 `sign.photovault.cc.cd`
+- ⛔ 仍待：PBKDF2 真机性能（M3）、端到端恢复演练、真机运行（Face ID / 后台上传）（详见知识库 05-代码评审）
