@@ -36,10 +36,7 @@ jobs:
         working-directory: ios
         run: |
           xcodegen generate --spec project.yml
-          echo "::group::schemes"
-          xcodebuild -list -project PhotoVault.xcodeproj 2>&1 | tee schemes.txt
-          sed 's/^/::notice::SCHEME /' schemes.txt
-          echo "::endgroup::"
+          echo "::notice::SCHEMES $(xcodebuild -list -project PhotoVault.xcodeproj 2>&1 | grep -iA4 'schemes:' | tr '\n' '|')"
 
       - name: Build for simulator (no code signing)
         working-directory: ios
@@ -55,13 +52,8 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             ONLY_ACTIVE_ARCH=NO 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
-          tail -40 build.log | sed 's/^/::notice::BUILD /'
-          if [ "$status" -ne 0 ]; then
-            grep -E "error:|xcodebuild: error|No such|scheme|FAILED" build.log | head -30 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-            exit "$status"
-          fi
+          echo "::notice::BUILD_TAIL $(tail -30 build.log | tr '\n' '|')"
+          exit "$status"
 
       - name: Summary
         if: always()
