@@ -28,6 +28,7 @@ struct LockView: View {
 struct ContentView: View {
     @ObservedObject var session: AppSession
     @State private var showRecoveryExport = false
+    @State private var showBackupList = false
     @State private var backupResult: String?
     @State private var isBackingUp = false
 
@@ -55,6 +56,9 @@ struct ContentView: View {
 
                 if let backupResult { Text(backupResult).font(.caption) }
 
+                Button("查看/恢复备份") { showBackupList = true }
+                    .buttonStyle(.bordered)
+
                 Button("导出恢复包") { showRecoveryExport = true }
                     .buttonStyle(.bordered)
 
@@ -63,6 +67,9 @@ struct ContentView: View {
             }
             .padding()
             .navigationTitle("云相册")
+            .sheet(isPresented: $showBackupList) {
+                BackupListView(session: session)
+            }
             .sheet(isPresented: $showRecoveryExport) {
                 RecoveryExportView(session: session)
             }

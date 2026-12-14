@@ -58,30 +58,27 @@ enum BackgroundSync {
     private static func performBatch(session: AppSession) async -> BackupBatchResult {
         var result = BackupBatchResult()
         guard let mk = session.mk else { return result }
-        guard let useCase = try? session.makeBackupUseCase(),
-              let store = try? FileLocalStore() else {
+        guard let useCase = try? session.makeBackupUseCase() else {
             return result
         }
 
-        let pending = (try? store.pendingUploads()) ?? []
-        // 按 phAssetId 反查 PHAsset。PHFetchResult 不是 Sequence，需用 enumerateObjects
-        var byId: [String: PHAsset] = [:]
-        let fetch = PHAsset.fetchAssets(withLocalIdentifiers: pending.map(\.phAssetId), options: nil)
-        fetch.enumerateObjects { asset, _, _ in
-            byId[asset.localIdentifier] = asset
-        }
+        // 枚举相册照片作为备份对象。backup() 内部按 contentHash 去重，
+        // 已上传且未变的会直接跳过，因此重复扫描是安全的。
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.fetchLimit = 50 // MVP：最近 50 张，避免首次备份耗时过长
+        let fetch = PHAsset.fetchAssets(with: .image, options: options)
+        var assets: [PHAsset] = []
+        // PHFetchResult 不是 Sequence，需用 enumerateObjects
+        fetch.enumerateObjects { asset, _, _ in assets.append(asset) }
 
-        for rec in pending {
-            guard let asset = byId[rec.phAssetId] else {
-                result.failed += 1
-                continue
-            }
+        for asset in assets {
             do {
                 _ = try await useCase.backup(asset: asset, mk: mk, onlyWiFi: true)
                 result.succeeded += 1
             } catch {
                 result.failed += 1
-                result.errors.append("\(rec.filename): \(error.localizedDescription)")
+                result.errors.append("\(asset.localIdentifier): \(error.localizedDescription)")
             }
         }
         return result

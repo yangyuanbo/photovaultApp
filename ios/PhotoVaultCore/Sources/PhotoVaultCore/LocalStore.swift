@@ -8,6 +8,7 @@ public protocol LocalStoring {
     func asset(contentHash: String) throws -> AssetRecord?
     func save(_ record: AssetRecord) throws
     func pendingUploads() throws -> [AssetRecord]
+    func allAssets() throws -> [AssetRecord]
 }
 
 /// FileManager + JSON 简易仓库（MVP 无外部依赖）
@@ -39,6 +40,10 @@ public final class FileLocalStore: LocalStoring {
 
     public func pendingUploads() throws -> [AssetRecord] {
         cache.values.filter { $0.uploadedAt == nil }
+    }
+
+    public func allAssets() throws -> [AssetRecord] {
+        Array(cache.values)
     }
 }
 
